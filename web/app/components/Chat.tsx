@@ -8,6 +8,7 @@ interface Message {
   text: string;
   sender: 'user' | 'pirate';
   timestamp: Date;
+  lang?: string;
 }
 
 export default function Chat() {
@@ -26,6 +27,22 @@ export default function Chat() {
     scrollToBottom();
   }, [messages]);
 
+  // Read a guide message aloud with the browser's speech synthesis
+  const speak = (text: string, lang = 'fr-FR') => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.replace(/[*_#]/g, ''));
+    utterance.lang = lang;
+    window.speechSynthesis.speak(utterance);
+  };
+
+  // Stop speaking when the chat is closed or unmounted
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (!isOpen) window.speechSynthesis.cancel();
+    return () => window.speechSynthesis.cancel();
+  }, [isOpen]);
+
   // Initial greeting
   useEffect(() => {
     setMessages([
@@ -33,7 +50,8 @@ export default function Chat() {
         id: '1',
         text: "Ahoy matey! I'm Guybrush Threepwood, mighty pirate and your guide to the ocean's mysteries! What would ye like to know about the seven seas?",
         sender: 'pirate',
-        timestamp: new Date()
+        timestamp: new Date(),
+        lang: 'en-US'
       }
     ]);
   }, []);
@@ -75,7 +93,8 @@ export default function Chat() {
         id: (Date.now() + 1).toString(),
         text: data.response || 'Arrr, something went wrong!',
         sender: 'pirate',
-        timestamp: new Date()
+        timestamp: new Date(),
+        lang: data.response ? 'fr-FR' : 'en-US'
       };
 
       setMessages(prev => [...prev, pirateMessage]);
@@ -86,7 +105,8 @@ export default function Chat() {
         id: (Date.now() + 1).toString(),
         text: 'Arrr, there was an error processing your message!',
         sender: 'pirate',
-        timestamp: new Date()
+        timestamp: new Date(),
+        lang: 'en-US'
       };
       setMessages(prev => [...prev, errorMessage]);
     } finally {
@@ -155,6 +175,17 @@ export default function Chat() {
                   } shadow-md`}
                 >
                   {message.text}
+                  {message.sender === 'pirate' && (
+                    <button
+                      type="button"
+                      onClick={() => speak(message.text, message.lang)}
+                      aria-label="Listen to this message"
+                      title="Listen"
+                      className="ml-2 opacity-70 hover:opacity-100"
+                    >
+                      🔊
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
